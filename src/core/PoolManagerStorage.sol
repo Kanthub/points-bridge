@@ -5,6 +5,7 @@ import "../interfaces/IMessageManager.sol";
 import "../interfaces/IPoolManager.sol";
 
 abstract contract PoolManagerStorage is IPoolManager {
+    // Native Token Address
     address public constant NativeTokenAddress =
         address(0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE);
 
@@ -14,7 +15,7 @@ abstract contract PoolManagerStorage is IPoolManager {
     uint256 public MaxPointsTransferAmount = 100;
     uint256 public MaxERC20TransferAmount = 100 * 10e6;
 
-    uint256 public PerFee; // 0.1%
+    // uint256 public PerFee; // 0.1%
     uint256 public stakingMessageNumber;
 
     address public relayerAddress;
@@ -32,4 +33,5 @@ abstract contract PoolManagerStorage is IPoolManager {
     mapping(address => uint256) public MinStakeAmount;
     mapping(address => uint256) public BridgeNativeTokenTimeStamp;
     mapping(address => uint256) public BridgeERC20TokenTimeStamp;
+    mapping(address => uint256) public PerFee;
 }

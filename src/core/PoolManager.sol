@@ -54,7 +54,7 @@ contract PoolManager is
 
         periodTime = 21 days;
         MinTransferAmount = 0.1 ether;
-        PerFee = 10000;
+        PerFee[NativeTokenAddress] = 10000;
         stakingMessageNumber = 1;
 
         __Ownable_init(initialOwner);
@@ -64,6 +64,7 @@ contract PoolManager is
         withdrawManager = _withdrawManager;
     }
 
+    // Deposit native token or erc20 token to bridge
     function depositNativeTokenToBridge()
         public
         payable
@@ -76,6 +77,7 @@ contract PoolManager is
         return true;
     }
 
+    // Deposit erc20 token to bridge
     function depositErc20ToBridge(
         address tokenAddress,
         uint256 amount
@@ -93,6 +95,8 @@ contract PoolManager is
         return true;
     }
 
+    // Withdraw native token token from bridge
+    // only withdrawManager can call this function
     function withdrawNativeTokenFromBridge(
         address payable withdrawAddress,
         uint256 amount
@@ -115,6 +119,7 @@ contract PoolManager is
         return true;
     }
 
+    // Withdraw erc20 token from bridge
     function withdrawErc20FromBridge(
         address tokenAddress,
         address withdrawAddress,
@@ -130,20 +135,23 @@ contract PoolManager is
         return true;
     }
 
+    // User initiate native token transfer to other chain
     function BridgeInitiateNativeToken(
         uint256 sourceChainId,
         uint256 destChainId,
         address destTokenAddress,
         address to
     ) external payable whenNotPaused nonReentrant returns (bool) {
+        // Check source chain id
         if (sourceChainId != block.chainid) {
             revert sourceChainIdError();
         }
 
-        if (block.timestamp - BridgeNativeTokenTimeStamp[msg.sender] < 1 days) {
-            revert TimeIntervalNotReached();
-        }
+        // if (block.timestamp - BridgeNativeTokenTimeStamp[msg.sender] < 1 days) {
+        //     revert TimeIntervalNotReached();
+        // }
 
+        // Check dest chain id
         if (!IsSupportChainId(destChainId)) {
             revert ChainIdIsNotSupported(destChainId);
         }
@@ -161,7 +169,7 @@ contract PoolManager is
 
         FundingPoolBalance[NativeTokenAddress] += msg.value;
 
-        uint256 fee = (msg.value * PerFee) / 1_000_000;
+        uint256 fee = (msg.value * PerFee[NativeTokenAddress]) / 1_000_000;
         uint256 amount = msg.value - fee;
 
         FeePoolValue[NativeTokenAddress] += fee;
@@ -189,6 +197,7 @@ contract PoolManager is
         return true;
     }
 
+    // User initiate erc20 token transfer to other chain
     function BridgeInitiateERC20(
         uint256 sourceChainId,
         uint256 destChainId,
@@ -201,9 +210,9 @@ contract PoolManager is
             revert sourceChainIdError();
         }
 
-        if (block.timestamp - BridgeERC20TokenTimeStamp[msg.sender] < 1 days) {
-            revert TimeIntervalNotReached();
-        }
+        // if (block.timestamp - BridgeERC20TokenTimeStamp[msg.sender] < 1 days) {
+        //     revert TimeIntervalNotReached();
+        // }
 
         if (!IsSupportChainId(destChainId)) {
             revert ChainIdIsNotSupported(destChainId);
@@ -235,7 +244,9 @@ contract PoolManager is
 
         uint256 amount = BalanceAfter - BalanceBefore;
         FundingPoolBalance[sourceTokenAddress] += value;
-        uint256 fee = (amount * PerFee) / 1_000_000;
+
+        // Calculate fee
+        uint256 fee = (amount * PerFee[sourceTokenAddress]) / 1_000_000;
 
         amount -= fee;
         FeePoolValue[sourceTokenAddress] += fee;
@@ -274,6 +285,7 @@ contract PoolManager is
         uint256 _fee,
         uint256 _nonce
     ) external payable whenNotPaused onlyReLayer returns (bool) {
+        // check dest chain id
         if (destChainId != block.chainid) {
             revert sourceChainIdError();
         }
@@ -282,6 +294,7 @@ contract PoolManager is
             revert ChainIdIsNotSupported(sourceChainId);
         }
 
+        // send native token to user
         (bool _ret, ) = payable(to).call{value: amount}("");
         if (!_ret) {
             revert TransferNativeTokenFailed();
@@ -324,6 +337,7 @@ contract PoolManager is
         uint256 _fee,
         uint256 _nonce
     ) external whenNotPaused onlyReLayer returns (bool) {
+        // check dest chain id
         if (destChainId != block.chainid) {
             revert sourceChainIdError();
         }
@@ -332,10 +346,12 @@ contract PoolManager is
             revert ChainIdIsNotSupported(sourceChainId);
         }
 
+        // check dest token is supported
         if (!IsSupportToken[destTokenAddress]) {
             revert TokenIsNotSupported(destTokenAddress);
         }
 
+        // send erc20 token to user
         require(
             IERC20(destTokenAddress).balanceOf(address(this)) >= amount,
             "PoolManager: insufficient token balance for transfer"
@@ -403,10 +419,13 @@ contract PoolManager is
         emit SetSupportTokenEvent(ERC20Address, isValid, block.chainid);
     }
 
-    function setPerFee(uint256 _PerFee) external onlyReLayer {
+    function setPerFee(
+        uint256 _PerFee,
+        address _tokenAddress
+    ) external onlyReLayer {
         require(_PerFee < 1_000_000);
-        PerFee = _PerFee;
-        emit SetPerFee(_PerFee);
+        PerFee[_tokenAddress] = _PerFee;
+        emit SetPerFee(_PerFee, _tokenAddress);
     }
 
     function pause() external onlyOwner {
@@ -418,7 +437,7 @@ contract PoolManager is
     }
 
     /***************************************
-     ***** internal function *****
+     ***** Other function *****
      ***************************************/
     function QuickSendAssertToUser(
         address _token,
